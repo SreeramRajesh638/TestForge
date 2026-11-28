@@ -152,8 +152,9 @@ def test_full_pipeline_on_ollama_backend(server, tmp_path):
 
 
 def test_default_context_window_depends_on_model():
-    assert Config(llm="ollama").num_ctx == 8192                             # 3b default
-    assert Config(llm="ollama", model="qwen2.5-coder:7b").num_ctx == 4096   # fits a 4 GB GPU
+    assert Config(llm="ollama").model == "qwen2.5-coder:7b"                 # default model
+    assert Config(llm="ollama").num_ctx == 4096                             # fits a 4 GB GPU
+    assert Config(llm="ollama", model="qwen2.5-coder:3b").num_ctx == 8192
     assert Config(llm="ollama", model="qwen2.5-coder:7b", num_ctx=8192).num_ctx == 8192  # explicit wins
 
 
@@ -173,3 +174,9 @@ def test_cli_leaves_context_window_to_the_config(monkeypatch):
     assert seen["num_ctx"] == 4096
     cli.main(["generate", "x.py", "--llm", "ollama", "--model", "qwen2.5-coder:7b", "--num-ctx", "6000"])
     assert seen["num_ctx"] == 6000
+
+
+def test_client_picks_context_window_by_model():
+    assert OllamaClient().num_ctx == 4096                                   # 7b default
+    assert OllamaClient(model="qwen2.5-coder:3b").num_ctx == 8192
+    assert OllamaClient(num_ctx=6000).num_ctx == 6000

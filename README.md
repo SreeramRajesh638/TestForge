@@ -7,6 +7,8 @@ A team of specialised agents plans, writes, runs and repairs the tests, then a
 mutation-testing critic plants small bugs in the code and tells the writer which
 ones the tests missed. The loop repeats until the suite is strong enough.
 
+**New here, on Windows?** Start with [GETTING_STARTED.md](GETTING_STARTED.md): install, run and read the results in plain steps.
+
 ![Dashboard](docs/dashboard.png)
 
 ## Dashboard
@@ -236,13 +238,13 @@ machine where that is acceptable.
 | Backend | Flag | Cost | Notes |
 |---|---|---|---|
 | Mock | `--llm mock` (default) | Free | Offline, no AI. Calls the code and records results as characterization tests; the **non-LLM baseline** |
-| Ollama | `--llm ollama` | Free | Open-weight models on your own machine. Default model `qwen2.5-coder:3b` |
+| Ollama | `--llm ollama` | Free | Open-weight models on your own machine. Default model `qwen2.5-coder:7b` |
 | Claude | `--llm claude` | Paid API | Anthropic Messages API, default model `claude-opus-5-5`, configurable effort |
 
 ## Free local models with Ollama
 
 1. Install Ollama from https://ollama.com/download (it runs in the background after install).
-2. Download a model: `ollama pull qwen2.5-coder:3b`
+2. Download a model: `ollama pull qwen2.5-coder:7b`
 3. Generate tests: `testforge generate examples/calculator.py --llm ollama`
 
 On Windows, steps 2 and 3 are done by double-clicking `run_ollama_demo.bat`.
@@ -252,10 +254,10 @@ Model sizes for a laptop with a 4 GB GPU and 8 GB RAM:
 | Model | Download | Speed | Quality |
 |---|---|---|---|
 | `qwen2.5-coder:1.5b` | ~1 GB | very fast | weak |
-| `qwen2.5-coder:3b` (default) | ~2 GB | fast, fits in 4 GB GPU memory | fair |
-| `qwen2.5-coder:7b` | ~4.7 GB | slow; close other apps | better |
+| `qwen2.5-coder:3b` | ~2 GB | fast, fits in 4 GB GPU memory | fair |
+| `qwen2.5-coder:7b` (default) | ~4.7 GB | slower; uses a 4096 context so it runs on a 4 GB GPU | better |
 
-Use another model with `--model`, e.g. `--model qwen2.5-coder:7b`. Check https://ollama.com/library for newer coding models.
+Use another model with `--model`, e.g. `--model qwen2.5-coder:3b` for faster runs. Check https://ollama.com/library for newer coding models.
 If replies get cut off on long modules, raise the context window: `--num-ctx 16384` (uses more memory).
 
 Experiments with the local model:

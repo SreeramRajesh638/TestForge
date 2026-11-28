@@ -13,7 +13,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-set MODEL=qwen2.5-coder:3b
+set MODEL=qwen2.5-coder:7b
 if not "%~1"=="" set MODEL=%~1
 echo Downloading %MODEL% (first time only, about 2 GB)...
 ollama pull %MODEL% || goto :fail

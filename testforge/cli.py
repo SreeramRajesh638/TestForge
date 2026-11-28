@@ -1,7 +1,7 @@
 """Command-line interface.
 
     testforge generate examples/calculator.py            # offline mock backend
-    testforge generate examples/calculator.py --llm ollama --model qwen2.5-coder:3b   # free, local
+    testforge generate examples/calculator.py --llm ollama   # free, local (qwen2.5-coder:7b)
     testforge generate examples/calculator.py --llm groq --effort medium   # free tier, GROQ_API_KEY
     testforge generate examples/calculator.py --llm claude
     testforge generate examples/calculator.py --no-planner --no-mutation-feedback   # ablation
@@ -226,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--out", default="generated_tests")
     g.add_argument("--llm", choices=["mock", "ollama", "groq", "openrouter", "claude"], default="mock")
     g.add_argument("--model", default=None,
-                   help="default: claude-opus-5-5 (claude), qwen2.5-coder:3b (ollama), "
+                   help="default: claude-opus-5-5 (claude), qwen2.5-coder:7b (ollama), "
                         "openai/gpt-oss-120b (groq)")
     g.add_argument("--ollama-host", default=None, help="default http://127.0.0.1:11434")
     g.add_argument("--num-ctx", type=int, default=None,

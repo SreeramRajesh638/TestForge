@@ -18,7 +18,7 @@ MODEL_PRICES: dict[str, tuple[float, float]] = {
 }
 
 
-DEFAULT_MODELS = {"claude": "claude-opus-5-5", "ollama": "qwen2.5-coder:3b", "mock": "mock",
+DEFAULT_MODELS = {"claude": "claude-opus-5-5", "ollama": "qwen2.5-coder:7b", "mock": "mock",
                   "groq": "openai/gpt-oss-120b", "openrouter": "openai/gpt-oss-120b:free"}
 
 
