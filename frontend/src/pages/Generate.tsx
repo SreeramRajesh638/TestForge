@@ -5,7 +5,7 @@ import { api, followRun, pct, type Example, type HistoryRow, type RunEvent } fro
 import { reduceRun } from "../lib/run";
 import { storage, useApp, useElapsed } from "../lib/store";
 import { stagger } from "../motion/variants";
-import { PageHeader } from "../components/layout/Shell";
+import { Hero } from "../components/layout/Hero";
 import { ActivityFeed, KpiGrid, Pipeline, ResultsTabs } from "../components/run/RunPanels";
 import { BlindSpotOverviewCard } from "../components/blindspot/OverviewCard";
 import { CodeEditor } from "../components/ui/code";
@@ -87,13 +87,21 @@ export default function Generate() {
 
   return (
     <m.div variants={stagger(0.06)} initial="hidden" animate="show">
-      <PageHeader eyebrow="Unit testing" title="Generate unit tests"
-        subtitle="AI agents write pytest tests; mutation testing then proves whether they catch real bugs."
-        right={<><Badge tone={state.tone}>{running && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}{state.t}</Badge><Badge className="font-mono">{elapsed}</Badge></>} />
+      <Hero badge="Multi-agent · mutation-tested"
+        title={<>AI agents that test<br />your Python code</>}
+        subtitle="Paste a module. Seven agents plan, write, run and repair pytest tests, then plant bugs in your code to prove the tests catch them."
+        status={<><Badge tone={state.tone}>{running && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}{state.t}</Badge><Badge className="font-mono">{elapsed}</Badge></>}>
+        <Button variant="primary" size="lg" icon="play" loading={running} onClick={run} className="!w-auto !rounded-full !px-7">
+          {running ? "Agents at work…" : "Generate tests"}
+        </Button>
+        <Button variant="ghost" size="lg" className="!w-auto !rounded-full !px-7" onClick={() => document.getElementById("code-under-test")?.scrollIntoView({ behavior: "smooth" })}>
+          Paste your code
+        </Button>
+      </Hero>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <m.div variants={stagger(0.07)} className="flex min-w-0 flex-col gap-5">
-          <Card>
+          <Card id="code-under-test" className="scroll-mt-6">
             <CardHead step={1} title="Code under test" right={
               <select aria-label="Load an example" value={example} className="input w-auto py-1.5"
                 onChange={(e) => { const ex = examples?.find((x) => x.name === e.target.value); setExample(e.target.value);
