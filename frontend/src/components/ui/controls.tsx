@@ -8,7 +8,7 @@ import { Icon, type IconName } from "./Icon";
 
 type Variant = "primary" | "ghost" | "subtle" | "danger";
 const styles: Record<Variant, string> = {
-  primary: "text-white bg-gradient-to-br from-accent to-accent-2 shadow-glow hover:brightness-110",
+  primary: "text-[#1a0a00] bg-gradient-to-b from-accent-2 to-accent shadow-glow hover:brightness-110",
   ghost: "text-ink bg-panel-2 border border-line hover:border-line-2",
   subtle: "text-ink-2 hover:text-ink hover:bg-panel-2",
   danger: "text-bad bg-bad/10 border border-bad/30 hover:bg-bad/15",

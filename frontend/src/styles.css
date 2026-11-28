@@ -8,20 +8,21 @@
 /* ---------------------------------------------------------------- tokens
    RGB triplets so Tailwind can apply opacity (bg-panel/60 ...). */
 :root, [data-theme="dark"] {
-  --bg: 8 10 15; --bg-2: 12 15 22; --panel: 17 21 30; --panel-2: 23 28 39;
-  --line: 36 43 58; --line-2: 52 61 80;
-  --ink: 236 239 245; --ink-2: 172 181 197; --muted: 120 131 150;
-  --accent: 109 141 255; --accent-2: 160 123 255;
+  /* near-black with a warm orange glow (inspired by "orange horizon" SaaS designs) */
+  --bg: 7 7 10; --bg-2: 11 11 15; --panel: 16 15 20; --panel-2: 22 21 27;
+  --line: 38 35 41; --line-2: 58 53 60;
+  --ink: 244 241 236; --ink-2: 190 183 176; --muted: 141 136 145;
+  --accent: 255 122 26; --accent-2: 255 177 92;
   --ok: 52 211 153; --bad: 251 113 133; --warn: 251 191 36; --info: 56 189 248;
   --intel: 192 132 252; --intel-2: 129 140 248;
   --grid: 255 255 255; --grid-alpha: 0.035;
   color-scheme: dark;
 }
 [data-theme="light"] {
-  --bg: 246 247 251; --bg-2: 238 241 247; --panel: 255 255 255; --panel-2: 248 249 252;
-  --line: 226 231 240; --line-2: 208 215 228;
-  --ink: 15 19 28; --ink-2: 66 76 94; --muted: 104 115 134;
-  --accent: 67 97 238; --accent-2: 124 77 255;
+  --bg: 250 248 245; --bg-2: 244 240 235; --panel: 255 255 255; --panel-2: 251 249 246;
+  --line: 233 226 218; --line-2: 216 206 195;
+  --ink: 24 18 14; --ink-2: 82 70 60; --muted: 125 112 101;
+  --accent: 234 88 12; --accent-2: 245 140 40;
   --ok: 5 150 105; --bad: 225 29 72; --warn: 202 138 4; --info: 2 132 199;
   --intel: 147 51 234; --intel-2: 79 70 229;
   --grid: 15 23 42; --grid-alpha: 0.05;
@@ -45,7 +46,7 @@
   /* 1px gradient hairline on the top edge of a card ("ambient light") */
   .card::before {
     content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
-    background: linear-gradient(180deg, rgb(255 255 255 / .07), transparent 40%);
+    background: linear-gradient(180deg, rgb(var(--accent) / .28), rgb(255 255 255 / .04) 18%, transparent 45%);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor; mask-composite: exclude;
   }
@@ -63,7 +64,7 @@
   }
   .kbd { @apply rounded-md border border-white/30 px-1.5 font-mono text-[10.5px] opacity-80; }
   .text-gradient {
-    background: linear-gradient(120deg, rgb(var(--ink)) 0%, rgb(var(--accent)) 55%, rgb(var(--accent-2)) 100%);
+    background: linear-gradient(180deg, rgb(var(--ink)) 35%, rgb(var(--accent-2)) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
 }
@@ -76,8 +77,8 @@
 .cm-host .CodeMirror-cursor { border-left: 2px solid rgb(var(--accent)); }
 .cm-host .CodeMirror-selected, .cm-host .CodeMirror-focused .CodeMirror-selected { background: rgb(var(--accent) / .18); }
 .cm-host .CodeMirror-activeline-background { background: rgb(var(--accent) / .06); }
-.cm-s-tf .cm-keyword { color: #c792ea } .cm-s-tf .cm-def { color: #82aaff } .cm-s-tf .cm-string { color: #c3e88d }
-.cm-s-tf .cm-number { color: #f78c6c } .cm-s-tf .cm-comment { color: rgb(var(--muted)); font-style: italic }
+.cm-s-tf .cm-keyword { color: #ff9b5c } .cm-s-tf .cm-def { color: #ffd38a } .cm-s-tf .cm-string { color: #9be3b8 }
+.cm-s-tf .cm-number { color: #f7a1c4 } .cm-s-tf .cm-comment { color: rgb(var(--muted)); font-style: italic }
 .cm-s-tf .cm-builtin { color: #ffcb6b } .cm-s-tf .cm-variable-2 { color: #f07178 } .cm-s-tf .cm-operator { color: #89ddff }
 .cm-s-tf .cm-meta { color: #ffcb6b }
 [data-theme="light"] .cm-s-tf .cm-keyword { color: #7c3aed } [data-theme="light"] .cm-s-tf .cm-def { color: #1d4ed8 }
@@ -96,3 +97,13 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------------------------------------------------------------- hero arc
+   The glowing horizon under the Generate page's hero. Pure CSS; static. */
+.hero-arc { position: absolute; left: 50%; top: 100%; width: min(1500px, 180vw); height: 900px;
+  transform: translate(-50%, -150px); border-radius: 50%; pointer-events: none;
+  border-top: 2px solid rgb(var(--accent-2) / .85);
+  background: radial-gradient(ellipse at 50% 0%, rgb(var(--accent) / .45), rgb(var(--accent) / .12) 22%, transparent 48%);
+  box-shadow: 0 -10px 60px rgb(var(--accent) / .45), 0 -40px 160px rgb(var(--accent) / .25); }
+.hero-arc::after { content: ""; position: absolute; inset: 24px 0 0; border-radius: 50%; background: rgb(var(--bg)); }
+[data-theme="light"] .hero-arc { box-shadow: 0 -10px 50px rgb(var(--accent) / .25); }
