@@ -133,3 +133,49 @@ def test_experiment_configs_use_their_backends_default_model():
     from testforge.config import DEFAULT_MODELS
     for name, cfg in run.CONFIGS.items():
         assert cfg.model == DEFAULT_MODELS[cfg.llm], name
+
+
+def test_flattened_code_with_literal_newlines_is_restored():
+    from testforge.core.suite import strip_code_fences
+    flat = 'import pytest\\nfrom m import f\\n\\ndef test_a():\\n    assert f("x\\\\n") == 1\\n'
+    fixed = strip_code_fences(flat)
+    assert fixed.count("\n") >= 4 and "def test_a():" in fixed
+    compile(fixed, "<t>", "exec")
+    normal = "def test_b():\n    assert 'a\\nb'.count('\\n') == 1\n"
+    assert strip_code_fences(normal) == normal  # valid code with escapes is left alone
+
+
+def test_tutorial_weak_and_strong_suites(capsys, monkeypatch):
+    from testforge.cli import main
+    tut = EXAMPLES / "tutorial"
+    monkeypatch.chdir(tut)
+    assert main(["mutate", "discount.py", "test_discount_weak.py"]) == 0
+    weak = capsys.readouterr().out
+    assert "Mutation score 45.5% (5/11)" in weak
+    assert main(["mutate", "discount.py", "test_discount_strong.py", "--all"]) == 0
+    strong = capsys.readouterr().out
+    assert "Mutation score 100.0% (11/11)" in strong and "survived" not in strong
+
+
+def test_mutants_command_lists_shows_and_writes(capsys, tmp_path):
+    import shutil
+    from testforge.cli import main
+    src = tmp_path / "discount.py"
+    shutil.copy(EXAMPLES / "tutorial" / "discount.py", src)
+    assert main(["mutants", str(src), "--operator", "ROR"]) == 0
+    assert "2 mutants" in capsys.readouterr().out
+    assert main(["mutants", str(src), "--show", "4"]) == 0
+    assert "+    if is_member and price > 100:" in capsys.readouterr().out
+    assert main(["mutants", str(src), "--write", "4"]) == 0
+    assert "price > 100" in (tmp_path / "discount_mutant4.py").read_text()
+
+
+def test_dashboard_accepts_natural_module_names():
+    import pytest as _pytest
+    from fastapi import HTTPException
+    from testforge.web.app import normalize_module_name
+    assert normalize_module_name("shipping.py") == "shipping"
+    assert normalize_module_name(" my-code ") == "my_code"
+    for bad in ("123abc", "class", "test_shipping", ""):
+        with _pytest.raises(HTTPException):
+            normalize_module_name(bad)

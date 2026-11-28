@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "testforge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Autonomous multi-agent unit test generation with mutation-guided refinement"
 requires-python = ">=3.10"
 dependencies = [
@@ -14,8 +14,13 @@ dependencies = [
     "coverage>=7.4",
     "fastapi>=0.110",
     "uvicorn>=0.29",
-    "matplotlib>=3.8",
+    "hypothesis>=6.100",   # Blind Spot Intelligence: property-based counterexample search
 ]
+
+[project.optional-dependencies]
+ui = ["playwright>=1.45"]          # UI automation engine (needs a browser; not on serverless hosts)
+analysis = ["matplotlib>=3.8"]     # figures in experiments/analyze.py
+all = ["playwright>=1.45", "matplotlib>=3.8"]
 
 [project.scripts]
 testforge = "testforge.cli:main"
@@ -24,7 +29,8 @@ testforge = "testforge.cli:main"
 include = ["testforge*"]
 
 [tool.setuptools.package-data]
-"testforge.web" = ["static/*"]
+"testforge.web" = ["static/*", "static/vendor/*", "static/app/*", "static/app/assets/*"]
+"testforge.uiauto" = ["scenarios/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

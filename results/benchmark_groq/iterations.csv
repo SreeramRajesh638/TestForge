@@ -1,0 +1,13 @@
+module,config,rep,iteration,tests_total,line_coverage,branch_coverage,mutation_score,mutants_survived,input_tokens,output_tokens,elapsed_s
+base58,groq_full,0,0,25,1.0,0.9545,0.9808,1,5956,8011,64.13
+baseconv,groq_full,0,0,19,0.9104,0.7917,0.7015,20,5701,5150,24.56
+baseconv,groq_full,0,1,19,0.9104,0.7917,0.9038,5,9223,7382,57.51
+filesize,groq_full,0,0,23,1.0,1.0,0.3333,88,4158,3855,22.71
+filesize,groq_full,0,1,63,1.0,1.0,0.6744,42,7448,11521,64.63
+filesize,groq_full,0,2,80,1.0,1.0,0.9291,9,11727,16755,127.75
+filesize,groq_full,0,3,85,1.0,1.0,0.9837,2,14350,19042,171.85
+formatutils,groq_full,0,0,85,0.5867,0.4375,0.4235,49,84208,35617,855.07
+formatutils,groq_full,0,1,86,0.5867,0.4375,0.4588,46,89721,36215,909.87
+formatutils,groq_full,0,2,89,0.6667,0.5208,0.6235,32,95244,37429,954.94
+formatutils,groq_full,0,3,91,0.6733,0.5417,0.6353,31,99431,38754,991.59
+humps,groq_full,0,0,80,1.0,1.0,0.9103,7,17856,15600,237.55

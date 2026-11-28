@@ -9,6 +9,55 @@ ones the tests missed. The loop repeats until the suite is strong enough.
 
 ![Dashboard](docs/dashboard.png)
 
+## Dashboard
+
+`testforge serve --open` (or `run_dashboard.bat`) opens a React dashboard at http://127.0.0.1:8080
+(another port: `testforge serve --port 9000`, or `run_dashboard.bat 9000`; if the port is busy,
+the next free one is used and printed):
+
+| Page | What it shows |
+|---|---|
+| **Generate tests** | Code editor, backend/agent settings, live agent pipeline, score gauge and KPIs, activity timeline, generated tests, surviving-mutant diffs |
+| **UI automation** | Playwright scenarios against ShopLite, bug injection, step-by-step results with screenshots, bug × scenario matrix |
+| **System monitor** | Live architecture map (browser → API → orchestrator → AI model / test sandbox / mutation workers / Playwright). Every particle is a real request recorded by `testforge/telemetry.py`, with real latencies, plus an event stream |
+| **Experiments** | Thesis results read from `results/*/runs.csv`: per-configuration scores, refinement curves, per-module comparison |
+| **Blind Spot Intelligence** | Why each surviving mutant was missed (reachability, infection, propagation or assertion failure, all measured), distinguishing inputs, corrective tests verified on the original, the mutant and the full suite. Heatmap, agent network, code investigation, counterexample lab, resolution centre, timeline |
+| **Runs** | Every run saved on the server: replay a run exactly as it happened, or compare two runs side by side |
+
+![React dashboard](docs/react/2_generate_done.png)
+
+Built with React, TypeScript, Tailwind CSS and Framer Motion (spring physics, shared-layout
+transitions, reduced-motion support). The built app is committed in `testforge/web/static/app`,
+so running TestForge needs **no Node.js**. To change the frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, proxies the API to testforge serve on :8080
+npm run build    # writes testforge/web/static/app
+```
+
+The previous plain-HTML dashboard is still available at `/classic`.
+
+## Blind Spot Intelligence
+
+TestForge does not stop at "this mutant survived". The **Blind Spot Intelligence Agent** (between the
+Mutation Critic and the Writer's targeted refinement) measures *why* each surviving mutant is missed,
+using the RIPR model: is the mutated line ever executed (coverage), do the tests' inputs make it compute
+something different (an infection probe), does that difference reach an output, and does any assertion
+check it? It then searches for an input that separates the original from the mutant (boundary analysis
+and Hypothesis), writes a corrective test, and counts a blind spot as resolved only after the test passes
+on the original, fails on the mutant and leaves the suite green.
+
+```bash
+testforge generate examples/calculator.py --blind-spot          # in the pipeline
+```
+
+In the dashboard: switch **Blind Spot Intelligence** on in the configuration, or open the
+**Blind Spot Intelligence** workspace and run the **Demonstration** (an age check whose tests reach 100%
+line coverage yet miss the boundary at 18). Details, the classification rules, the prioritisation formula
+and the research protocol: [docs/BLIND_SPOT_INTELLIGENCE.md](docs/BLIND_SPOT_INTELLIGENCE.md).
+
 ## How it works
 
 ```
@@ -49,8 +98,50 @@ LLM agents use **structured outputs** (pydantic schemas), so the orchestrator ne
 **Manual:**
 
 ```bash
-pip install -e .
+pip install -e ".[all]"   # or just: pip install -e .  (no UI automation / figures)
 ```
+
+## Test your own code with mutations
+
+Hands-on guide: [docs/MANUAL_TESTING.md](docs/MANUAL_TESTING.md) (tutorial files in `examples/tutorial/`).
+
+```bash
+testforge mutants mycode.py                    # list every mutant (bug) TestForge plants
+testforge mutants mycode.py --show 4           # see mutant 4 as a diff
+testforge mutate mycode.py test_mycode.py --all  # score YOUR tests: which mutants they catch
+```
+
+## UI test automation
+
+Besides unit tests, TestForge has a **keyword-driven UI automation engine** built on Playwright.
+It ships with **ShopLite** (`/demo`), a sample shop with a search box, product buttons, a cart and a
+registration form with eight inputs, and 17 scenarios (`testforge/uiauto/scenarios/shoplite.json`)
+written as plain steps:
+
+```json
+{"action": "fill",  "target": "search-input", "value": "lamp"},
+{"action": "click", "target": "search-button"},
+{"action": "expect_text", "target": "results-count", "equals": "Showing 1 of 8 products"}
+```
+
+ShopLite can be broken on purpose (`/demo?bugs=search,total`, nine bugs available) to check that
+the scenarios catch real faults: the UI counterpart of mutation testing.
+
+* Dashboard: open **UI automation** in the top menu: search/select scenarios, tick bugs to inject,
+  then **Run selected scenarios** (live results with step details and a screenshot of every
+  failure) or **Run bug hunt** (each bug injected in turn; shows which scenarios catch it).
+* Command line:
+
+```bash
+testforge ui-test                       # run all scenarios against the built-in demo
+testforge ui-test --grep cart           # only scenarios whose name/tags contain "cart"
+testforge ui-test --bugs search,total   # inject bugs
+testforge ui-test --bug-hunt            # detection matrix for all nine bugs
+testforge ui-test --headed              # watch the browser
+testforge ui-test --url https://your-app.example --scenarios my_scenarios.json
+```
+
+First time only: `python -m playwright install chromium` (the Windows setup script does it).
 
 ## Run it on the web (free, with Render)
 
@@ -90,7 +181,7 @@ testforge generate examples/calculator.py --llm claude --no-mutation-feedback
 # Mutation-score any existing test suite (e.g. human-written tests, a Pynguin baseline)
 testforge mutate examples/calculator.py path/to/test_calculator.py
 
-# Web dashboard at http://127.0.0.1:8000
+# Web dashboard at http://127.0.0.1:8080
 testforge serve
 ```
 

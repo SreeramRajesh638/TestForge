@@ -27,7 +27,7 @@ from pathlib import Path
 
 from ..models import Mutant, MutationResult, ModuleInfo
 from .analysis import enclosing_function
-from .runner import run_pytest_quick
+from .runner import run_pytest_quick_detail
 
 _AOR = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div, ast.Div: ast.Mult,
         ast.FloorDiv: ast.Div, ast.Mod: ast.Mult, ast.Pow: ast.Mult}
@@ -167,7 +167,7 @@ def generate_mutants(info: ModuleInfo, limit: int | None = None) -> list[tuple[M
             continue
         m = Mutant(id=len(results), operator=op, lineno=line,
                    original=ast.unparse(before), mutated=ast.unparse(after),
-                   function=enclosing_function(info, line))
+                   function=enclosing_function(info, line), node_index=idx)
         results.append((m, mutated_src))
     return results
 
@@ -182,17 +182,22 @@ def run_mutation_analysis(info: ModuleInfo, test_code: str, *, timeout_s: int = 
     pairs = generate_mutants(info, limit)
     known_equivalent = known_equivalent or set()
 
+    from .. import telemetry
+    run_id = telemetry.current_run()
+
     def evaluate(pair: tuple[Mutant, str]) -> Mutant:
+        telemetry.set_run(run_id)
         mutant, src = pair
         if (mutant.lineno, mutant.original, mutant.mutated) in known_equivalent:
             mutant.status = "equivalent"
             return mutant
         work = Path(tempfile.mkdtemp(prefix="tf_mut_"))
         try:
-            (work / f"{info.module_name}.py").write_text(src)
-            (work / "test_generated.py").write_text(test_code)
-            status = run_pytest_quick(work, "test_generated.py", timeout_s, extra_paths)
+            (work / f"{info.module_name}.py").write_text(src, encoding="utf-8")
+            (work / "test_generated.py").write_text(test_code, encoding="utf-8")
+            status, failing = run_pytest_quick_detail(work, "test_generated.py", timeout_s, extra_paths)
             mutant.status = {"pass": "survived", "fail": "killed", "timeout": "timeout"}.get(status, "error")
+            mutant.killed_by = failing
         finally:
             shutil.rmtree(work, ignore_errors=True)
         return mutant

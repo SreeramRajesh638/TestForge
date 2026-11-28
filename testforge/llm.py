@@ -305,16 +305,22 @@ class MockLLM(LLM):
     CALL_TIMEOUT_S = 3.0
 
     def _probe(self, info, calls):
+        from . import telemetry
+        with telemetry.span("probe", "llm", "pytest", detail=f"{len(calls)} calls executed in sandbox"):
+            return self._probe_inner(info, calls)
+
+    def _probe_inner(self, info, calls):
         """Run the calls in a subprocess. A call that hangs (e.g. an infinite
         loop on some input) is recorded as {"timeout": True} and the probe is
         restarted with the calls after it."""
         import os
         import shutil
         work = Path(tempfile.mkdtemp(prefix="tf_probe_"))
-        (work / f"{info.module_name}.py").write_text(info.source)
+        (work / f"{info.module_name}.py").write_text(info.source, encoding="utf-8")
         probe = Path(__file__).parent / "core" / "probe.py"
         env = os.environ.copy()
         env["PYTHONPATH"] = os.pathsep.join([str(work)] + self.extra_paths)
+        env["PYTHONUTF8"] = "1"
         results: list[dict] = []
         try:
             while len(results) < len(calls):
@@ -323,7 +329,7 @@ class MockLLM(LLM):
                                       "call_timeout_s": self.CALL_TIMEOUT_S})
                 try:
                     proc = subprocess.run([sys.executable, str(probe)], input=payload, cwd=work,
-                                          env=env, capture_output=True, text=True,
+                                          env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                           timeout=30 + self.CALL_TIMEOUT_S * len(remaining))
                     lines = proc.stdout.splitlines()
                 except subprocess.TimeoutExpired as e:
@@ -502,6 +508,10 @@ class OpenAICompatClient(LLM):
                     return json.loads(resp.read().decode())
             except urllib.error.HTTPError as e:
                 detail = e.read().decode(errors="replace")[:600]
+                if e.code == 429 and _is_daily_limit(detail):
+                    raise DailyQuotaExceeded(
+                        f"{self.provider}: daily free-tier quota used up; try again after it resets. "
+                        f"{detail}") from e
                 if e.code == 429:
                     delay = _retry_after(e.headers, detail)
                     if waited + delay > self.max_wait_s:
@@ -593,6 +603,15 @@ def _key_from_file(provider: str) -> str | None:
                 if line.strip():
                     return line.strip()
     return None
+
+
+class DailyQuotaExceeded(LLMError):
+    """The service's per-day limit is used up: waiting minutes will not help."""
+
+
+def _is_daily_limit(detail: str) -> bool:
+    d = detail.lower()
+    return "per day" in d or "(tpd)" in d or "(rpd)" in d
 
 
 class _HTTPStatus(Exception):

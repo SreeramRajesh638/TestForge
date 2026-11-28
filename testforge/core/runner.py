@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -22,24 +23,39 @@ def _env(work: Path, extra_paths: list[str] | None) -> dict:
     paths = [str(work)] + list(extra_paths or [])
     env["PYTHONPATH"] = os.pathsep.join(paths)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONUTF8"] = "1"  # Windows: non-ASCII source/output (e.g. ₹) must not break runs
     env.pop("PYTEST_ADDOPTS", None)
     return env
 
 
 def run_tests(module_name: str, module_source: str, test_code: str, *,
               timeout_s: int = 60, extra_paths: list[str] | None = None) -> ExecResult:
+    """Execute ``test_code`` against ``module_source`` and measure coverage
+    (recorded as a telemetry event)."""
+    from .. import telemetry
+    with telemetry.span("pytest_run", "orchestrator", "pytest", module=module_name) as info:
+        res = _run_tests(module_name, module_source, test_code, timeout_s=timeout_s, extra_paths=extra_paths)
+        info["ok"] = res.collection_error is None
+        info["detail"] = (f"{res.passed}/{res.total} passed · line {res.line_coverage:.0%}"
+                          if res.collection_error is None else "collection error")
+        info["passed"], info["total"] = res.passed, res.total
+        return res
+
+
+def _run_tests(module_name: str, module_source: str, test_code: str, *,
+              timeout_s: int = 60, extra_paths: list[str] | None = None) -> ExecResult:
     """Execute ``test_code`` against ``module_source`` and measure coverage."""
     work = Path(tempfile.mkdtemp(prefix="tf_run_"))
     start = time.time()
     try:
-        (work / f"{module_name}.py").write_text(module_source)
-        (work / TEST_FILE).write_text(test_code)
+        (work / f"{module_name}.py").write_text(module_source, encoding="utf-8")
+        (work / TEST_FILE).write_text(test_code, encoding="utf-8")
         cmd = [sys.executable, "-m", "coverage", "run", "--branch",
                f"--include={module_name}.py", "-m", "pytest", TEST_FILE,
                "-q", "--tb=short", "-p", "no:cacheprovider", "--junitxml=junit.xml"]
         try:
             proc = subprocess.run(cmd, cwd=work, env=_env(work, extra_paths), capture_output=True,
-                                  text=True, timeout=timeout_s)
+                                  text=True, encoding="utf-8", errors="replace", timeout=timeout_s)
             output = proc.stdout + proc.stderr
         except subprocess.TimeoutExpired as e:
             out = (e.stdout or b"")
@@ -89,8 +105,8 @@ def _parse_junit(path: Path, output: str) -> tuple[list[TestOutcome], str | None
 def _coverage(work: Path, module_name: str) -> tuple[float, float]:
     try:
         subprocess.run([sys.executable, "-m", "coverage", "json", "-q", "-o", "cov.json"],
-                       cwd=work, capture_output=True, text=True, timeout=30)
-        data = json.loads((work / "cov.json").read_text())
+                       cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        data = json.loads((work / "cov.json").read_text(encoding="utf-8"))
     except Exception:
         return 0.0, 0.0
     totals = data.get("totals", {})
@@ -105,14 +121,39 @@ def _coverage(work: Path, module_name: str) -> tuple[float, float]:
 
 def run_pytest_quick(work: Path, test_file: str, timeout_s: int,
                      extra_paths: list[str] | None = None) -> str:
-    """Fast pass/fail run used for mutants. Returns 'pass' | 'fail' | 'timeout' | 'error'."""
-    cmd = [sys.executable, "-m", "pytest", test_file, "-x", "-q", "--tb=no",
+    """Pass/fail run used for mutants (recorded as a telemetry event)."""
+    return run_pytest_quick_detail(work, test_file, timeout_s, extra_paths)[0]
+
+
+def run_pytest_quick_detail(work: Path, test_file: str, timeout_s: int,
+                            extra_paths: list[str] | None = None) -> tuple[str, str | None]:
+    """Like run_pytest_quick, also returning the first failing test (the one
+    that killed the mutant), when pytest reports it."""
+    from .. import telemetry
+    with telemetry.span("mutant_run", "orchestrator", "mutation") as info:
+        status, failing = _run_pytest_quick(work, test_file, timeout_s, extra_paths)
+        info["detail"] = {"pass": "mutant survived", "fail": "mutant killed",
+                          "timeout": "timeout (killed)"}.get(status, status)
+        info["ok"] = status != "error"
+        return status, failing
+
+
+_FAILED_LINE = re.compile(r"^(?:FAILED|ERROR) \S+?::(\S+)", re.M)
+
+
+def _run_pytest_quick(work: Path, test_file: str, timeout_s: int,
+                     extra_paths: list[str] | None = None) -> tuple[str, str | None]:
+    """Fast pass/fail run used for mutants. Returns ('pass' | 'fail' | 'timeout' | 'error',
+    name of the first failing test or None)."""
+    cmd = [sys.executable, "-m", "pytest", test_file, "-x", "-q", "--tb=no", "-rfE",
            "-p", "no:cacheprovider"]
     try:
         proc = subprocess.run(cmd, cwd=work, env=_env(work, extra_paths), capture_output=True,
-                              text=True, timeout=timeout_s)
+                              text=True, encoding="utf-8", errors="replace", timeout=timeout_s)
     except subprocess.TimeoutExpired:
-        return "timeout"
+        return "timeout", None
     # pytest exit codes: 0 ok, 1 tests failed, 2 interrupted (often import error
     # caused by the mutant -> counts as killed), 5 no tests collected
-    return {0: "pass", 1: "fail", 2: "fail"}.get(proc.returncode, "error")
+    status = {0: "pass", 1: "fail", 2: "fail"}.get(proc.returncode, "error")
+    found = _FAILED_LINE.search(proc.stdout)
+    return status, (found.group(1).split(" ")[0] if found and status == "fail" else None)
