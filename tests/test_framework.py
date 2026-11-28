@@ -179,3 +179,39 @@ def test_dashboard_accepts_natural_module_names():
     for bad in ("123abc", "class", "test_shipping", ""):
         with _pytest.raises(HTTPException):
             normalize_module_name(bad)
+
+
+def test_bad_repair_does_not_discard_passing_tests(tmp_path):
+    """A Fixer reply that breaks every test (here: a bad import) must not
+    replace a draft that mostly passed; the best version is kept and pruned."""
+    import re
+
+    from testforge.models import ExecResult, TestOutcome
+    from testforge.orchestrator import Orchestrator
+
+    good = ("import shop\n\ndef test_a():\n    assert shop.f() == 1\n\n"
+            "def test_b():\n    assert shop.f() == 1\n\ndef test_bad():\n    assert shop.f() == 2\n")
+    broken = good.replace("import shop", "import nothing_here")
+
+    class FakeExecutor:
+        def run(self, info, code, extra_paths=None):
+            names = re.findall(r"def (test_\w+)", code)
+            ok = "nothing_here" not in code
+            outcomes = [TestOutcome(n, ok and n != "test_bad") for n in names]
+            passed = sum(o.passed for o in outcomes)
+            return ExecResult(len(names), passed, len(names) - passed, None, outcomes, 0.0, 0.0, 0.0)
+
+    class BreakingFixer:
+        calls = 0
+
+        def run(self, info, code, result):
+            BreakingFixer.calls += 1
+            return broken + f"\n# attempt {BreakingFixer.calls}\n"
+
+    orch = Orchestrator(Config(llm="mock"))
+    orch.extra_paths = []                           # normally set by run()
+    code, result, fix_rounds, pruned = orch._stabilize(None, good, FakeExecutor(), BreakingFixer())
+    assert fix_rounds == 2                          # both repair attempts were tried
+    assert "import shop" in code and "nothing_here" not in code
+    assert result.passed == result.total == 2       # test_a, test_b kept; test_bad pruned
+    assert pruned == 1
