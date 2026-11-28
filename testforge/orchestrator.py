@@ -299,6 +299,9 @@ class Orchestrator:
         cfg = self.config
         fix_rounds = 0
         result = executor.run(info, code, self.extra_paths)
+        # A repair can make things worse (e.g. a broken import fails every test).
+        # Keep the version with the most passing tests and fall back to it.
+        best_code, best_result = code, result
         while not result.ok and cfg.use_fixer and fix_rounds < cfg.max_fix_attempts:
             if result.total == 0 and not result.collection_error:
                 break
@@ -312,6 +315,14 @@ class Orchestrator:
                 break
             code = fixed
             result = executor.run(info, code, self.extra_paths)
+            if _passing(result) > _passing(best_result):
+                best_code, best_result = code, result
+
+        if _passing(best_result) > _passing(result):
+            self.emit("agent", {"agent": "Orchestrator", "emoji": "🎯",
+                                "message": f"Repair made things worse; keeping the version with "
+                                           f"{best_result.passed} passing test(s)"})
+            code, result = best_code, best_result
 
         pruned = 0
         if not result.collection_error and result.failed:
@@ -363,6 +374,11 @@ class Orchestrator:
         self.emit("done", {"stop_reason": stop, "final": records[-1].__dict__ if records else None,
                            "cost_usd": report.cost_usd, "by_role": u.by_role})
         return report
+
+
+def _passing(result: ExecResult) -> int:
+    """Passing tests in an execution; 0 if the file could not even be collected."""
+    return 0 if result.collection_error else result.passed
 
 
 def _corrective_tests(engine, suite: str) -> list[dict]:
