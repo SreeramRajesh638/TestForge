@@ -154,7 +154,7 @@ TF.shell("generate");
 const $ = id => document.getElementById(id), esc = TF.esc;
 const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
 const AGENT_ICON = {Analyzer: "🔍", Planner: "📋", Writer: "✍️", Executor: "▶️", Fixer: "🔧", "Mutation Critic": "🧬", Orchestrator: "🎯"};
-const MODEL_HINT = {mock: "not used", groq: "openai/gpt-oss-120b", ollama: "qwen2.5-coder:3b", claude: "claude-opus-5-5"};
+const MODEL_HINT = {mock: "not used", groq: "openai/gpt-oss-120b", ollama: "qwen2.5-coder:7b", claude: "claude-opus-5-5"};
 let examples = [], iterations = [], finalTests = "", runStart = 0, timerId = null, events = 0, backend = "mock", effort = "medium";
 
 // ---------------------------------------------------------------- editor

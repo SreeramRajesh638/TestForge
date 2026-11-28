@@ -13,7 +13,7 @@ import { Badge, Button, RangeField, Segmented, Switch } from "../components/ui/c
 import { Card, CardHead, Skeleton } from "../components/ui/display";
 
 type Backend = "mock" | "groq" | "ollama" | "claude";
-const MODEL_HINT: Record<Backend, string> = { mock: "not used", groq: "openai/gpt-oss-120b", ollama: "qwen2.5-coder:3b", claude: "claude-opus-5-5" };
+const MODEL_HINT: Record<Backend, string> = { mock: "not used", groq: "openai/gpt-oss-120b", ollama: "qwen2.5-coder:7b", claude: "claude-opus-5-5" };
 
 export default function Generate() {
   const { status, toast } = useApp();

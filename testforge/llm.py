@@ -369,8 +369,8 @@ class OllamaClient(LLM):
     to the model.
     """
 
-    def __init__(self, model: str = "qwen2.5-coder:3b", host: str | None = None,
-                 num_ctx: int = 8192, timeout_s: int = 900, retries: int = 1,
+    def __init__(self, model: str = "qwen2.5-coder:7b", host: str | None = None,
+                 num_ctx: int | None = None, timeout_s: int = 900, retries: int = 1,
                  max_reply_tokens: int = 4096) -> None:
         super().__init__()
         import os
@@ -381,7 +381,8 @@ class OllamaClient(LLM):
         self.host = (host or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434").rstrip("/")
         if not self.host.startswith("http"):
             self.host = "http://" + self.host
-        self.num_ctx = num_ctx
+        from .config import DEFAULT_NUM_CTX, OLLAMA_NUM_CTX
+        self.num_ctx = num_ctx or OLLAMA_NUM_CTX.get(model, DEFAULT_NUM_CTX)
         self.timeout_s = timeout_s
         self.retries = retries
 
@@ -655,7 +656,7 @@ def make_llm(kind: str, model: str | None = None, effort: str = "high",
         return OpenAICompatClient(provider=kind, model=model, effort=effort)
     if kind == "ollama":
         return OllamaClient(model=model, host=options.get("ollama_host"),
-                            num_ctx=options.get("num_ctx", 8192))
+                            num_ctx=options.get("num_ctx"))
     if kind == "mock":
         return MockLLM(extra_paths=extra_paths)
     raise ValueError(f"unknown llm backend: {kind}")
