@@ -149,3 +149,27 @@ def test_full_pipeline_on_ollama_backend(server, tmp_path):
     assert last.mutation_score > first.mutation_score
     assert last.tests_passing == last.tests_total == 4
     assert report.cost_usd == 0.0 and report.config["model"] == "tiny"
+
+
+def test_default_context_window_depends_on_model():
+    assert Config(llm="ollama").num_ctx == 8192                             # 3b default
+    assert Config(llm="ollama", model="qwen2.5-coder:7b").num_ctx == 4096   # fits a 4 GB GPU
+    assert Config(llm="ollama", model="qwen2.5-coder:7b", num_ctx=8192).num_ctx == 8192  # explicit wins
+
+
+def test_cli_leaves_context_window_to_the_config(monkeypatch):
+    from testforge import cli
+    seen = {}
+
+    class FakeOrchestrator:
+        def __init__(self, cfg, on_event=None):
+            seen["num_ctx"] = cfg.num_ctx
+
+        def run(self, module):
+            raise LLMError("stop here")
+
+    monkeypatch.setattr(cli, "Orchestrator", FakeOrchestrator)
+    cli.main(["generate", "x.py", "--llm", "ollama", "--model", "qwen2.5-coder:7b"])
+    assert seen["num_ctx"] == 4096
+    cli.main(["generate", "x.py", "--llm", "ollama", "--model", "qwen2.5-coder:7b", "--num-ctx", "6000"])
+    assert seen["num_ctx"] == 6000

@@ -27,6 +27,14 @@ DEFAULT_MODELS = {"claude": "claude-opus-5-5", "ollama": "qwen2.5-coder:3b", "mo
 FREE_TIER_PROMPT_BUDGET = {"groq": 4500}
 
 
+# Ollama context window (tokens) when none is given. qwen2.5-coder:7b with an
+# 8192 context does not fit a 4 GB GPU: Ollama splits it between CPU and GPU
+# and on such cards it produced garbage. With 4096 it runs correctly.
+# Pass num_ctx (--num-ctx) explicitly to override, e.g. on a larger GPU.
+DEFAULT_NUM_CTX = 8192
+OLLAMA_NUM_CTX = {"qwen2.5-coder:7b": 4096}
+
+
 @dataclass
 class Config:
     # LLM backend: "claude" (Anthropic API), "ollama" (free local models),
@@ -36,7 +44,7 @@ class Config:
     model: str | None = None
     effort: str = "high"  # low | medium | high | xhigh | max (Claude only)
     ollama_host: str | None = None     # default http://127.0.0.1:11434
-    num_ctx: int = 8192                # Ollama context window (tokens)
+    num_ctx: int | None = None         # Ollama context window (tokens); None = per-model default
     # Largest prompt to send in one request (estimated tokens). None = no limit.
     # Set for services with per-request caps (Groq free tier: 8,000 tokens/minute).
     max_prompt_tokens: int | None = None
@@ -77,6 +85,8 @@ class Config:
     def __post_init__(self) -> None:
         if self.model is None:
             self.model = DEFAULT_MODELS.get(self.llm, "mock")
+        if self.num_ctx is None:
+            self.num_ctx = OLLAMA_NUM_CTX.get(self.model, DEFAULT_NUM_CTX)
         if self.max_prompt_tokens is None and self.llm in FREE_TIER_PROMPT_BUDGET:
             self.max_prompt_tokens = FREE_TIER_PROMPT_BUDGET[self.llm]
 
