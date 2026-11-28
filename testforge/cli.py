@@ -229,7 +229,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="default: claude-opus-5-5 (claude), qwen2.5-coder:3b (ollama), "
                         "openai/gpt-oss-120b (groq)")
     g.add_argument("--ollama-host", default=None, help="default http://127.0.0.1:11434")
-    g.add_argument("--num-ctx", type=int, default=8192, help="Ollama context window")
+    g.add_argument("--num-ctx", type=int, default=None,
+                   help="Ollama context window (default 8192; 4096 for qwen2.5-coder:7b)")
     g.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     g.add_argument("--max-iterations", type=int, default=3)
     g.add_argument("--target", type=float, default=0.9)
